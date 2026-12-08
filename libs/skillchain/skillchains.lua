@@ -327,7 +327,7 @@ function build_module()
             local closed = step > 5 or level == 4
 
             apply_properties(target.id, resource, action_id, {skillchain}, delay, step, closed)
-        elseif ability and (message_ids:contains(message_id) or message_id == 2 and buffs[actor] and chain_buff(buffs[actor])) then
+        elseif ability and ability.skillchain and (message_ids:contains(message_id) or message_id == 2 and buffs[actor] and chain_buff(buffs[actor])) then
             apply_properties(target.id, resource, action_id, aeonic_prop(ability, actor), ability.delay or 3, 1)
         elseif message_id == 529 then
             apply_properties(target.id, resource, action_id, chainbound[param], 2, 1, false, param)

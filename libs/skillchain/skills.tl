@@ -26,7 +26,95 @@ ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ]]
 
-local skills = {}
+global enum SkillchainProperty
+    -- lvl 1:
+    "Compression"
+    "Detonation"
+    "Impaction"     
+    "Induration"
+    "Liquefaction"
+    "Reverberation"
+    "Scission"
+    "Transfixion"
+
+    -- lvl 2:
+    "Distortion"
+    "Fragmentation"
+    "Fusion"
+    "Gravitation"    
+
+    -- lvl 3:
+    "Darkness"
+    "Light"
+end
+
+local enum AeonicSkillchainProperty
+    "Darkness"
+    "Light"
+end
+
+local interface SkillchainInfoProperties
+    en: string
+    skillchain: {SkillchainProperty}
+end
+
+local function is_skillchain_info(input: any): boolean
+    local typed_input = input as SkillchainInfoProperties
+    return typed_input.en ~= nil and typed_input.skillchain ~= nil
+end
+
+local record WeaponBasedSkillchainInfo is SkillchainInfoProperties where is_skillchain_info(self)
+    en: string
+    skillchain: {SkillchainProperty}
+    delay: integer
+    aeonic: AeonicSkillchainProperty
+    weapon: string
+end
+
+local record RegularSkillchainInfo is SkillchainInfoProperties where is_skillchain_info(self)
+    en: string
+    skillchain: {SkillchainProperty}
+    delay: integer
+end
+
+global enum MagicBurstElement
+    "Dark"
+    "Earth"
+    "Fire"
+    "Ice"
+    "Light"
+    "Lightning"
+    "Water"
+    "Wind"
+end
+
+local interface MagicBurstInfoProperties
+    en: string
+    element: {MagicBurstElement}
+end
+
+local function is_magic_burst_info(input: any): boolean
+    local typed_input = input as MagicBurstInfoProperties
+    return typed_input.en ~= nil and typed_input.element ~= nil
+end
+
+local record MagicBurstInfo is MagicBurstInfoProperties where is_magic_burst_info(self)
+    en: string
+    element: {MagicBurstElement}
+end
+
+local record Skills
+    weapon_skills: {integer:WeaponBasedSkillchainInfo}
+    blue_chain_spells: {integer:RegularSkillchainInfo}
+    blue_burst_spells: {integer:MagicBurstInfo}
+    spells: {integer:MagicBurstInfo}
+    immanence_spells: {integer:RegularSkillchainInfo}
+    monster_abilities: {integer:RegularSkillchainInfo}
+    job_abilities: {integer:(RegularSkillchainInfo|MagicBurstInfo)}
+    runes: {integer:MagicBurstInfo}
+end
+
+local skills: Skills = {}
 
 -- Weapon Skills with their corresponding skillchain properties
 skills.weapon_skills = {

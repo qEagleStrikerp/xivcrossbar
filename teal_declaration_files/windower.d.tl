@@ -1,3 +1,11 @@
+require("global_interfaces")
+
+-- For everything to work properly, the following imports need to be added at the top of your main.tl file:
+-- Note that "tables" needs to come last to avoid "type argument shadows previous declaration of 'T'" warnings.
+-- require("lists")
+-- require("sets")
+-- require("tables")
+
 local type WindowerEvent = require("windower_events")
 local type WindowerPlayer = require("windower_player")
 

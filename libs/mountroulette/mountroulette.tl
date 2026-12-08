@@ -90,10 +90,10 @@ function mount_roulette:ride_random_mount()
         end
     end
 
-    if #allowed_mounts == 0 then return end
+    if allowed_mounts.n == 0 then return end
 
     -- Generate random number and use it to choose a mount
-    local mount_index = math.ceil(math.random() * #allowed_mounts)
+    local mount_index = math.ceil(math.random() * allowed_mounts.n)
     windower.send_command('input /mount "' .. allowed_mounts[mount_index] .. '"')
 end
 

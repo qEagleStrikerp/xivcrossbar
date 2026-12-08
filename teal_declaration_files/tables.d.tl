@@ -1,53 +1,20 @@
-global interface TTable<T>
-    --[[
-    clear
-    contains
-    copy
-    count
-    empty
-    equals
-    extract
-    length
-    reassign
-    ]]
+require("tables_interfaces")
+
+-- Note: To avoid getting multiple "type argument shadows previous declaration of 'T'" warnings, call require("tables") last, after all the other require()s-
+
+--- Concrete implementation of KeyedTTable<K, V> intended to wrap a Map<K, V>. It is the only TTable type that can be constructed with T{}.
+global record TTableMap<K, V> is KeyedTTable<K, V>
+    where (getmetatable(self) as ClassMetatable).__class == "Table"
+
+    --- Applies mapping_function to all keys of the table and returns the resulting table.
+    key_map: function<NewKey>(self, mapping_function: function(key: K): NewKey): TTableMap<NewKey, V>
+
+    --- Applies mapping_function to all values of the table and returns the resulting table.
+    map: function<NewValue>(self, mapping_function: function(element: V): NewValue): TTableMap<K, NewValue>
 end
 
-global interface IndexedTTable<T> is TTable<T>
-    --[[
-    chunks
-    concat
-    extend
-    first
-    flatten
-    last
-    reverse
-    sconcat
-    slice
-    splice
-    sort
-    unpack
-    ]]
-end
-
-global interface KeyedTTable<K, V> is TTable<V>
-    --[[
-    amend
-    containskey
-    keyfind
-    keyset
-    rekey
-    update
-    ]]
-end
-
-global record Table<K, V> is KeyedTTable<K, V>
-    find: function(self: Table<K, V>, V | function(el: V): boolean): K, V
-    
-    --[[
-    find -> K, V
-    ]]
-end
-
--- The T{} function is only useful for wrapping Maps. If you want to pass an array instead,
+--- Constructs a TTableMap<K, V> from a given Map {K:V}.
+-- The T{} function is only useful for wrapping a Map {K:V}. If you want to pass an array {T} instead,
 -- use either List<T> or Set<T> by calling L{} or S{}, respectively.
-global T: function<K, V>(t: {K:V}): Table<K, V>
+-- Currently, Teal won't hinder you from passing an array into T{}, but you will get unexpected behavior, just don't do it.
+global T: function<K, V>(map: {K:V}): TTableMap<K, V>

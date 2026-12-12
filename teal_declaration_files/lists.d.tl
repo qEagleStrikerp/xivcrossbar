@@ -5,8 +5,8 @@ require("tables_interfaces")
 -- Supports negative indexing where counting begins from the last element:
 -- e.g. l[-1] provides the last element.
 -- Iterate over a List with list.it(), and access its length with list.n.
-global record List<T> is IndexedTTable<T>
-    where (getmetatable(self) as ClassMetatable).__class == "List"
+global record List<T> is IIndexedTTable<T>
+    where (getmetatable(self) as IWindowerClassMetatable).__class == "List"
 
     metamethod __eq: function(self, other_list: List<T>): boolean  -- __eq = equals()
     metamethod __index: function(self, key: integer): T

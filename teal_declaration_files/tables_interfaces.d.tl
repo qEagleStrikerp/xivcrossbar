@@ -2,26 +2,26 @@ global type Set<T>
 
 --- tables.lua as well as functions.lua are unfortunately messy files that contain functions that may or may not work, depending on
 -- what kind of Table you are using. Therefore, the interfaces were split in order to properly restrict use cases. The hierarchy is as follows:
--- functions.lua defines operations that are available for all tables. These are split across ExtendedBaseTable<T>, ExtendedIndexedTable<T> and ExtendedKeyedTable<K, V>.
--- tables.lua defines the TTable class. Its functions are split across BaseTTable<T>, IndexedTTable<T> and KeyedTTable<K, V>.
--- ExtendedBaseTable<T> and BaseTTable<T> contain functions that work for all kinds of tables.
--- ExtendedIndexedTable<T> and IndexedTTable<T> contain functions that work for tables that wrap an array.
--- ExtendedKeyedTable<K, V> and KeyedTTable<K, V> contain functions that work for tables that wrap a dictionary.
--- Set<T> inherits from BaseTTable<T>. List<T> inherits from IndexedTTable<T>.
--- TTableMap<K, V> is a concrete implementation of KeyedTTable<K, V> intended to wrap a Map<K, V>. It is the only table type that can be constructed with T{}.
+-- functions.lua defines operations that are available for all tables. These are split across IExtendedBaseTable<T>, IExtendedIndexedTable<T> and IExtendedKeyedTable<K, V>.
+-- tables.lua defines the TTable class. Its functions are split across IBaseTTable<T>, IIndexedTTable<T> and IKeyedTTable<K, V>.
+-- IExtendedBaseTable<T> and IBaseTTable<T> contain functions that work for all kinds of tables.
+-- IExtendedIndexedTable<T> and IIndexedTTable<T> contain functions that work for tables that wrap an array.
+-- IExtendedKeyedTable<K, V> and IKeyedTTable<K, V> contain functions that work for tables that wrap a dictionary.
+-- Set<T> inherits from IBaseTTable<T>. List<T> inherits from IIndexedTTable<T>.
+-- TTableMap<K, V> is a concrete implementation of IKeyedTTable<K, V> intended to wrap a Map<K, V>. It is the only table type that can be constructed with T{}.
 -- All functions are split so that Liskov substitution is always fulfilled. If a parent interface defines a function, it guarantees that the child supports it.
--- E.g. it() is not available on BaseTTable because its return type differs across TTableMap, Set and List.
+-- E.g. it() is not available on IBaseTTable because its return type differs across TTableMap, Set and List.
 -- Also note that all recursive APIs are not exposed, as they cannot be safely checked with Teal.
 -- Nillability is currently not supported by Teal, so for now, you'll have to manually check for nil.
 --
---            BaseTTable<T> → Set<T>
+--            IBaseTTable<T> → Set<T>
 --              ↓      ↓
--- IndexedTTable<T>   KeyedTTable<K, V>
+-- IIndexedTTable<T>   IKeyedTTable<K, V>
 --        ↓                 ↓
 --     List<T>         TTableMap<K, V>
 
 --- These functions come from the functions.lua file and are available on all tables.
-global interface ExtendedBaseTable<T>
+global interface IExtendedBaseTable<T>
     --- Return true if predicate evaluates to true for all elements of the table.
     all: function(self, predicate: function(element: T): boolean): boolean 
 
@@ -29,14 +29,14 @@ global interface ExtendedBaseTable<T>
     any: function(self, predicate: function(element: T): boolean): boolean
 
     --- Returns a table with all elements from self for which predicate evaluates to true.
-    filter: function<Self is ExtendedBaseTable<T>>(self: Self, predicate: function(element: T): boolean): Self
+    filter: function<Self is IExtendedBaseTable<T>>(self: Self, predicate: function(element: T): boolean): Self
 
     --- Applies mapping_function to all values of the table and returns the resulting table.
-    map: function<U>(self, mapping_function: function(element: T): U): ExtendedBaseTable<U>
+    map: function<U>(self, mapping_function: function(element: T): U): IExtendedBaseTable<U>
 end
 
 --- These functions come from the functions.lua file and are available on all tables that wrap an array.
-global interface ExtendedIndexedTable<T> is ExtendedBaseTable<T>
+global interface IExtendedIndexedTable<T> is IExtendedBaseTable<T>
     --- Iterates over the table. This is mainly if you only care about the values, not the keys, e.g.
     -- for value in my_table:it() do ...
     it: function(self): (function(): (T, integer))
@@ -51,45 +51,45 @@ global interface ExtendedIndexedTable<T> is ExtendedBaseTable<T>
 end
 
 --- These functions come from the functions.lua file and are available on all tables that wrap a dictionary.
-global interface ExtendedKeyedTable<K, V> is ExtendedBaseTable<V>
+global interface IExtendedKeyedTable<K, V> is IExtendedBaseTable<V>
     -- Iterates over the Table. This is mainly if you only care about the values, not the keys, e.g.
     -- for value in my_table:it() do ...
     it: function(self): (function(): V, K)    
 
     --- Returns a table with all elements from self for whose key predicate evaluates to true.
-    key_filter: function<Self is ExtendedKeyedTable<K, V>>(self: Self, predicate: function(key: K): boolean): Self
+    key_filter: function<Self is IExtendedKeyedTable<K, V>>(self: Self, predicate: function(key: K): boolean): Self
 
     --- Applies predicate to all keys of the table, and returns the resulting table.
-    key_map: function<NewKey>(self, predicate: function(key: K): NewKey): ExtendedKeyedTable<NewKey, V>
+    key_map: function<NewKey>(self, predicate: function(key: K): NewKey): IExtendedKeyedTable<NewKey, V>
 end
 
 --- These functions come from the tables.lua TTable class and are available on all TTables.
-global interface BaseTTable<T> is ExtendedBaseTable<T>
+global interface IBaseTTable<T> is IExtendedBaseTable<T>
     --- Removes all elements.
-    clear: function<Self is BaseTTable<T>>(self: Self): Self
+    clear: function<Self is IBaseTTable<T>>(self: Self): Self
 
     --- Returns true if the Table contains search_value.
     contains: function(self, search_value: T): boolean
 
     --- Returns a copy of the table.
-    copy: function<Self is BaseTTable<T>>(self: Self): Self
+    copy: function<Self is IBaseTTable<T>>(self: Self): Self
 
     --- Check if table is empty.
     empty: function(self): boolean
 
     --- Returns true if all key-value pairs in other_table equal all key-value pairs in self.
-    equals: function<Self is BaseTTable<T>>(self: Self, other_table: Self): boolean
+    equals: function<Self is IBaseTTable<T>>(self: Self, other_table: Self): boolean
 
     --- Returns the number of elements in the table.
     length: function(self): integer
 end
 
 --- These functions come from the tables.lua TTable class and are available on all TTables that wrap an array.
-global interface IndexedTTable<T> is ExtendedIndexedTable<T>, BaseTTable<T>
-    metamethod __add: function<Self is IndexedTTable<T>>(self: Self, other_table: Self): Self -- __add() = extend()
+global interface IIndexedTTable<T> is IExtendedIndexedTable<T>, IBaseTTable<T>
+    metamethod __add: function<Self is IIndexedTTable<T>>(self: Self, other_table: Self): Self -- __add() = extend()
 
     --- Appends value at the end of the table.
-    append: function<Self is IndexedTTable<T>>(self, value: T): Self
+    append: function<Self is IIndexedTTable<T>>(self, value: T): Self
 
     --- Concatenates all objects of a table. Converts to a string, if not already so.
     -- Optionally specify "from" and "to" to restrict the concatenation to a certain range.
@@ -99,7 +99,7 @@ global interface IndexedTTable<T> is ExtendedIndexedTable<T>, BaseTTable<T>
     count: function(self, predicate: T | function(element: T): boolean): integer
 
     --- Appends another indexed TTable at the end of the table.
-    extend: function<Self is IndexedTTable<T>>(self: Self, other_table: Self): Self
+    extend: function<Self is IIndexedTTable<T>>(self: Self, other_table: Self): Self
 
     --- Searches for an element. If, instead of an element, a function is provided,
     -- will search for the first element to satisfy that function.    
@@ -112,22 +112,22 @@ global interface IndexedTTable<T> is ExtendedIndexedTable<T>, BaseTTable<T>
     last: function(self): T
 
     --- Sum up all elements of the table and return the result.
-    mult: function(self: IndexedTTable<number>): number
+    mult: function(self: IIndexedTTable<number>): number
     --- Sum up all elements of the table and return the result.
-    mult: function(self: IndexedTTable<integer>): integer
+    mult: function(self: IIndexedTTable<integer>): integer
 
     --- Returns the minimum element of the table.
-    min: function(self: IndexedTTable<number>): number
+    min: function(self: IIndexedTTable<number>): number
     --- Returns the minimum element of the table.
-    min: function(self: IndexedTTable<integer>): integer
+    min: function(self: IIndexedTTable<integer>): integer
 
     --- Returns the maximum element of the table.
-    max: function(self: IndexedTTable<number>): number
+    max: function(self: IIndexedTTable<number>): number
     --- Returns the maximum element of the table.
-    max: function(self: IndexedTTable<integer>): integer
+    max: function(self: IIndexedTTable<integer>): integer
 
     --- Returns a new table where all items are in reverse order.
-    reverse: function<Self is IndexedTTable<T>>(self: Self): Self
+    reverse: function<Self is IIndexedTTable<T>>(self: Self): Self
 
     --- Concatenates all objects of a table with a whitespace in between. Converts to a string, if not already so.
     -- Optionally specify "from" and "to" to restrict the concatenation to a certain range.
@@ -135,32 +135,32 @@ global interface IndexedTTable<T> is ExtendedIndexedTable<T>, BaseTTable<T>
 
     --- Returns a partial table sliced from self, equivalent to self[x:y] in certain languages.
     -- Negative indices will be used to access the table from the other end.
-    slice: function<Self is IndexedTTable<T>>(self: Self, from: integer, to: integer): Self
+    slice: function<Self is IIndexedTTable<T>>(self: Self, from: integer, to: integer): Self
 
     --- Replaces self[from, to] with the contents of other_table and returns the resulting table.
     -- Caution: currently contains a bug that always returns nil when used on a TTable.
     -- Caution: currently throws not yet implemented exception when used on List<T>.
-    splice: function<Self is IndexedTTable<T>>(self: Self, from: integer, to: integer, other_table: Self): Self
+    splice: function<Self is IIndexedTTable<T>>(self: Self, from: integer, to: integer, other_table: Self): Self
 
     --- Returns a sorted table.
     -- The optional compare_function receives two arguments and must return true if the first argument should come first in the sorted table. 
-    sort: function<Self is IndexedTTable<T>>(self: Self, compare_function?: function(first: T, second: T): boolean): Self
+    sort: function<Self is IIndexedTTable<T>>(self: Self, compare_function?: function(first: T, second: T): boolean): Self
 
     --- Multiply all elements of the table and return the result.
-    sum: function(self: IndexedTTable<number>): number
+    sum: function(self: IIndexedTTable<number>): number
     --- Multiply all elements of the table and return the result.
-    sum: function(self: IndexedTTable<integer>): integer
+    sum: function(self: IIndexedTTable<integer>): integer
 
     --- Returns table elements as a list of values. Optionally takes a variable number of parameters that specify which indices to unpack.
     unpack: function(self, ...: integer): T...
 end
 
 --- These functions come from the tables.lua TTable class and are available on all TTables that wrap a dictionary.
-global interface KeyedTTable<K, V> is ExtendedKeyedTable<K, V>, BaseTTable<V>
+global interface IKeyedTTable<K, V> is IExtendedKeyedTable<K, V>, IBaseTTable<V>
     metamethod __index: function(self, key: K): V
 
     --- Merges two dictionary tables and returns the result. Keys from other_table will not overwrite existing keys.
-    amend: function<Self is KeyedTTable<K, V>>(self: Self, other_table: Self): Self
+    amend: function<Self is IKeyedTTable<K, V>>(self: Self, other_table: Self): Self
 
     --- Returns true if the table contains the given key.
     containskey: function(self, key: K): boolean
@@ -187,10 +187,10 @@ global interface KeyedTTable<K, V> is ExtendedKeyedTable<K, V>, BaseTTable<V>
 
     --- Calls clear() on self, then reassigns all entries from other_table to it and returns self.
     -- Use this to update a table where all references to that table should update as well.
-    reassign: function<Self is KeyedTTable<K, V>>(self: Self, other_table: Self): Self
+    reassign: function<Self is IKeyedTTable<K, V>>(self: Self, other_table: Self): Self
 
     --- Merges two dictionary tables and returns the result. Keys from other_table will overwrite existing keys.
-    update: function<Self is KeyedTTable<K, V>>(self: Self, other_table: Self): Self
+    update: function<Self is IKeyedTTable<K, V>>(self: Self, other_table: Self): Self
 
     --- Returns the first element which satisfies element.attribute == predicate or, if predicate is a function, predicate(element.attribute) == true.
     with: function(self, attribute: string | number, predicate: any): V, K

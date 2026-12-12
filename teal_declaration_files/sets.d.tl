@@ -5,8 +5,8 @@ global type List<T>
 --- A Set class for storing an unsorted array of unique elements.
 -- Set<T> is internally constructed upon a BaseTTable<T>.
 -- Note: Set<T> can be iterated over with my_set:it(). Indexing and thus use of pairs() is not intended.
-global record Set<T> is BaseTTable<T>
-    where (getmetatable(self) as ClassMetatable).__class == "Set"
+global record Set<T> is IBaseTTable<T>
+    where (getmetatable(self) as IWindowerClassMetatable).__class == "Set"
 
     metamethod __add: function(self, other_set: Set<T>): Set<T> -- __add = union()
     metamethod __eq: function(self, other_set: Set<T>): boolean -- __eq = equals()

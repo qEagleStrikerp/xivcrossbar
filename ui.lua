@@ -96,14 +96,14 @@ local RUNE_BY_ID = {
 
 -- TODO: find a better way of doing this? (after the switch to Teal)
 local RUNE_SKILL_INDEX = {
-    ignis = 1,
-    gelus = 2,
-    flabra = 3,
-    tellus = 4,
-    sulpor = 5,
-    unda = 6,
-    lux = 7,
-    tenebrae = 8,
+    ignis = 358,
+    gelus = 359,
+    flabra = 360,
+    tellus = 361,
+    sulpor = 362,
+    unda = 363,
+    lux = 364,
+    tenebrae = 365,
 }
 
 local buff_active = {
@@ -1580,13 +1580,13 @@ function ui:check_recasts(player_hotbar, player_vitals, environment, spells, gam
                             -- and if the spell is Skillchain / Magic Burst eligible
                             if crossbar_action.category == "blue magic" then
                                 if buff_active["chain_affinity"] and not buff_active["burst_affinity"] then
-                                    skillchain_prop, property_type = skillchains.get_skillchain_result(crossbar_action.id, 'blue_chain_spells')
+                                    skillchain_prop, property_type = skillchains.get_skillchain_result(crossbar_action.id, 'spells')
                                 elseif not buff_active["chain_affinity"] and buff_active["burst_affinity"] then
-                                    skillchain_prop, property_type = skillchains.get_skillchain_result(crossbar_action.id, 'blue_burst_spells')
+                                    skillchain_prop, property_type = skillchains.get_is_magic_burst_eligible(crossbar_action.id, 'spells')
                                 elseif (buff_active["chain_affinity"] and buff_active["burst_affinity"]) or buff_active["azure_lore"] then
                                     -- Those will never override each other. A single blue magic spell is always either chain or burst eligible
-                                    local property_1, property_type_1 = skillchains.get_skillchain_result(crossbar_action.id, 'blue_chain_spells')
-                                    local property_2, property_type_2 = skillchains.get_skillchain_result(crossbar_action.id, 'blue_burst_spells')
+                                    local property_1, property_type_1 = skillchains.get_skillchain_result(crossbar_action.id, 'spells')
+                                    local property_2, property_type_2 = skillchains.get_is_magic_burst_eligible(crossbar_action.id, 'spells')
 
                                     if property_1 then
                                         skillchain_prop = property_1
@@ -1599,14 +1599,15 @@ function ui:check_recasts(player_hotbar, player_vitals, environment, spells, gam
                             -- If it's not Blue Magic, look for Magic Burst properties. If Immanence is active, look for Skillchain properties instead
                             else
                                 if buff_active["immanence"] then
-                                    skillchain_prop, property_type = skillchains.get_skillchain_result(crossbar_action.id, 'immanence_spells')
-                                else
                                     skillchain_prop, property_type = skillchains.get_skillchain_result(crossbar_action.id, 'spells')
+                                else
+                                    skillchain_prop, property_type = skillchains.get_is_magic_burst_eligible(crossbar_action.id, 'spells')
                                 end
                             end
                         end
                     elseif (lookup_type == 'ja' or lookup_type == 'ws' or lookup_type == 'pet') then
                         crossbar_action = crossbar_abilities[kebab_casify(lookup_name)]
+
                         if (crossbar_action ~= nil) then
                             if (lookup_type == 'ws') then
                                 skillchain_prop, property_type = skillchains.get_skillchain_result(crossbar_action.id, 'weapon_skills')
@@ -1614,19 +1615,22 @@ function ui:check_recasts(player_hotbar, player_vitals, environment, spells, gam
                                 -- Check if Swipe / Lunge are able to Magic Burst
                                 if crossbar_action.id == ACTION_IDS["swipe"] then
                                     if last_active_rune then
-                                        skillchain_prop, property_type = skillchains.get_skillchain_result(last_active_rune, 'runes')
+                                        skillchain_prop, property_type = skillchains.get_is_magic_burst_eligible(last_active_rune, 'job_abilities')
                                     end
                                 elseif crossbar_action.id == ACTION_IDS["lunge"] then
                                     -- Iterate over all active runes to see if one of them is able to Magic Burst.
                                     -- As soon as one is found, break the loop. There is no need to check the others as the UI display is always the same.
                                     for rune_name, is_active in pairs(rune_active) do
                                         if is_active then
-                                            skillchain_prop, property_type = skillchains.get_skillchain_result(RUNE_SKILL_INDEX[rune_name], 'runes')
+                                            skillchain_prop, property_type = skillchains.get_is_magic_burst_eligible(RUNE_SKILL_INDEX[rune_name], 'job_abilities')
+                                            
                                             if skillchain_prop then
                                                 break
                                             end
                                         end
                                     end
+                                elseif lookup_type == "pet" then
+                                    skillchain_prop, property_type = skillchains.get_skillchain_result(crossbar_action.id, 'monster_abilities')
                                 else
                                     skillchain_prop, property_type = skillchains.get_skillchain_result(crossbar_action.id, 'job_abilities')
                                 end
@@ -1834,7 +1838,7 @@ function ui:check_recasts(player_hotbar, player_vitals, environment, spells, gam
                     end
 
                     -- Show skillchain indicator if WS has a compatible skillchain property
-                    if (skillchain_prop ~= nil) then
+                    if (skillchain_prop) then
                         local frame_step = 1
                         if (animation_frame_count > 35) then
                             frame_step = 8
@@ -1852,10 +1856,10 @@ function ui:check_recasts(player_hotbar, player_vitals, environment, spells, gam
                             frame_step = 2
                         end
 
-                        if (property_type == "burst") then
+                        if (property_type == "Magic_Burst") then
 							self.hotbars[h].slot_warmup[i]:alpha(255)
                             self.hotbars[h].slot_frame[i]:alpha(255)
-						elseif ((player_vitals.tp >= 1000) and (property_type == "skillchain")) then
+						elseif ((player_vitals.tp >= 1000) and (property_type == "Skillchain")) then
                             self.hotbars[h].slot_warmup[i]:alpha(255)
                             self.hotbars[h].slot_frame[i]:alpha(255)
                             self.hotbars[h].slot_icon[i]:hide()
@@ -1869,7 +1873,7 @@ function ui:check_recasts(player_hotbar, player_vitals, environment, spells, gam
 
                         self.hotbars[h].slot_frame[i]:path(windower.addon_path .. '/images/' .. get_icon_pathbase() .. '/ui/frame_step' .. frame_step .. '.png')
 
-                        if (property_type == "skillchain") then
+                        if (property_type == "Skillchain") then
                             self.hotbars[h].slot_warmup[i]:path(windower.addon_path..'/images/' .. get_icon_pathbase() .. '/skillchain/' .. skillchain_prop:lower() .. '.png')
                             self.hotbars[h].slot_warmup[i]:size(40, 40)
                             self.hotbars[h].slot_warmup[i]:pos(self:get_slot_x(h, i), self:get_slot_y(h, i))

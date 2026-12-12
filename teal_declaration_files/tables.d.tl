@@ -3,8 +3,8 @@ require("tables_interfaces")
 -- Note: To avoid getting multiple "type argument shadows previous declaration of 'T'" warnings, call require("tables") last, after all the other require()s-
 
 --- Concrete implementation of KeyedTTable<K, V> intended to wrap a Map<K, V>. It is the only TTable type that can be constructed with T{}.
-global record TTableMap<K, V> is KeyedTTable<K, V>
-    where (getmetatable(self) as ClassMetatable).__class == "Table"
+global record TTableMap<K, V> is IKeyedTTable<K, V>
+    where (getmetatable(self) as IWindowerClassMetatable).__class == "Table"
 
     --- Applies mapping_function to all keys of the table and returns the resulting table.
     key_map: function<NewKey>(self, mapping_function: function(key: K): NewKey): TTableMap<NewKey, V>

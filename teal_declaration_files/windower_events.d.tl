@@ -1,4 +1,4 @@
-local enum WindowerEvent
+global enum WindowerEvent
     "action"
     "action message"
     "load"
@@ -48,5 +48,3 @@ local enum WindowerEvent
     "prerender"
     "postrender"
 end
-
-return WindowerEvent

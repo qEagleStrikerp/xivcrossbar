@@ -12,6 +12,7 @@ local consumables = {}
 
 function consumables:setup()
     local player = windower.ffxi.get_player()
+    if (player == nil) then return end
     self.player_id = player.id
     self.has_updated = false
 

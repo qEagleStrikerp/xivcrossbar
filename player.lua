@@ -66,26 +66,34 @@ function player:get_id()
     return self.id
 end
 
+-- Turns a BLU set-spell ID list into lowercase spell names, skipping empty
+-- slots (512) and any ID the resources don't know (can happen mid job change).
+local function blu_spell_names(job_data)
+    local names = T()
+    if (job_data == nil or job_data.spells == nil) then return names end
+    for _, id in pairs(job_data.spells) do
+        if (id ~= 512 and res.spells[id] ~= nil) then
+            names:append(res.spells[id].english:lower())
+        end
+    end
+    return names
+end
+
 -- Updates the set of spells the player can currently cast. Does not take
 -- MP, recast timers, or special ability requirements into account. Only
 -- whether or not FFXI's job data says the spell is there.
 function player:update_current_spells()
+    local windower_player = windower.ffxi.get_player()
+    if (windower_player == nil) then return end
+
     local mainJobSpellList = T()
-    if windower.ffxi.get_player()['main_job_id'] == 16 then
-        mainJobSpellList = T(windower.ffxi.get_mjob_data().spells)
-        -- Returns all values but 512
-        :filter(function(id) return id ~= 512 end)
-        -- Transforms them from IDs to lowercase English names
-        :map(function(id) return res.spells[id].english:lower() end)
+    if windower_player.main_job_id == 16 then
+        mainJobSpellList = blu_spell_names(windower.ffxi.get_mjob_data())
     end
 
     local subJobSpellList = T()
-    if windower.ffxi.get_player()['sub_job_id'] == 16 then
-        subJobSpellList = T(windower.ffxi.get_sjob_data().spells)
-        -- Returns all values but 512
-        :filter(function(id) return id ~= 512 end)
-        -- Transforms them from IDs to lowercase English names
-        :map(function(id) return res.spells[id].english:lower() end)
+    if windower_player.sub_job_id == 16 then
+        subJobSpellList = blu_spell_names(windower.ffxi.get_sjob_data())
     end
 
     self.current_spells = {}
@@ -99,7 +107,7 @@ end
 
 -- Returns true if the player has the spell and (if BLU) the spell is set.
 function player:has_spell(spellName)
-    return self.current_spells[spellName] == true
+    return self.current_spells ~= nil and self.current_spells[spellName] == true
 end
 
 -- load hotbar for current player and job combination
@@ -589,7 +597,10 @@ function player:execute_action(slot)
     local h = self.hotbar_settings.active_hotbar
     local env = self.hotbar_settings.active_environment
 
-    local action = self.hotbar[env]['hotbar_' .. h]['slot_' .. slot]
+    local action = nil
+    if (self.hotbar[env] and self.hotbar[env]['hotbar_' .. h]) then
+        action = self.hotbar[env]['hotbar_' .. h]['slot_' .. slot]
+    end
     local is_missing = action == nil or action.action == nil
 
     if (is_missing and env ~= 'default' and env ~= 'job-default' and env ~= 'all-jobs-default' and self.hotbar['default'] and self.hotbar['default']['hotbar_' .. h] and
@@ -735,7 +746,11 @@ function player:dispatch_action(action)
 		end
 	elseif action.type == 'pet' and action.action:capitalize() == "Release" then -- go back to basic if release is used.
 		-- TODO: Implement a fallback in case a player has no basic hotbar
-        set_active_environment("basic")
+        if (self:is_valid_environment('basic')) then
+            set_active_environment('basic')
+        else
+            set_active_environment(nil) -- falls back to this job's default set
+        end
 	end
 
     -- switch to set defined in job_abilities (without spaces)

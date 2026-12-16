@@ -263,15 +263,29 @@ function start_controller_wrappers()
 	end
 end
 
+-- Retry only if nothing initialized in the meantime (e.g. the login event).
+function retry_initialize()
+    if not xivcrossbar.initialized then initialize() end
+end
+
 -- initialize addon
 function initialize()
     local windower_player = windower.ffxi.get_player()
-    local server = resources.servers[windower.ffxi.get_info().server].en
-    if (server == nil) then
-        server = 'UnknownServer'
+    local info = windower.ffxi.get_info()
+    -- Wait until the player and a known server are available. Reading the
+    -- server too early can save crossbars under the wrong server folder.
+    local server_res = info and resources.servers[info.server]
+    if windower_player == nil or info == nil or not info.logged_in
+            or server_res == nil or server_res.en == nil then
+        -- Not ready yet (e.g. mid-login): try again shortly, up to 15 times.
+        initialize_retries = (initialize_retries or 0) + 1
+        if initialize_retries <= 15 then
+            coroutine.schedule(retry_initialize, 2)
+        end
+        return
     end
-
-    if windower_player == nil then return end
+    initialize_retries = 0
+    local server = server_res.en
 
     if (settings.below1080) then
         y_adjust = 250
@@ -343,7 +357,34 @@ function set_battle_environment(in_battle)
 end
 
 -- set active environment
+-- Returns a crossbar set name that exists in the currently loaded hotbar.
+-- Prefers the requested set, then the job's normal default, then 'basic',
+-- then any set at all. Keeps the addon from pointing at a set that the
+-- current job doesn't have (which caused nil-index error spam).
+function resolve_valid_environment(environment_name)
+    -- The set chooser's "+ Add New Set" entry isn't a real set, but the
+    -- chooser has to be able to land on it so you can type a new name.
+    if (environment_name ~= nil and kebab_casify(environment_name) == kebab_casify('+ Add New Set')) then
+        return environment_name
+    end
+    if (environment_name ~= nil and player.hotbar ~= nil and player.hotbar[kebab_casify(environment_name)] ~= nil) then
+        return environment_name
+    end
+    if (player.hotbar == nil) then return nil end
+    local fallback = env_chooser:get_default_active_environment(player.hotbar)
+    if (fallback ~= nil and player.hotbar[kebab_casify(fallback)] ~= nil) then
+        return fallback
+    end
+    if (player.hotbar['basic'] ~= nil) then return 'basic' end
+    for name, _ in pairs(player.hotbar) do
+        return name
+    end
+    return nil
+end
+
 function set_active_environment(environment_name)
+    environment_name = resolve_valid_environment(environment_name)
+    if (environment_name == nil) then return end
     player:set_active_environment(environment_name)
     ui:load_player_hotbar(player.hotbar, player.vitals, player.hotbar_settings.active_environment, gamepad_state)
 end
@@ -394,10 +435,10 @@ function set_action_command(args)
     local environment = args[1]:lower()
 
     if (args[2] == nil) then
-        if (is_valid_environment(args[2])) then
-            set_active_environment(args[2])
+        if (is_valid_environment(args[1])) then
+            set_active_environment(args[1])
         else
-            print('XIVCROSSBAR: "' .. args[2] .. '" is not a valid crossbar set.')
+            print('XIVCROSSBAR: "' .. tostring(args[1]) .. '" is not a valid crossbar set.')
         end
     end
 
@@ -872,6 +913,8 @@ end)
 -- ON LOGOUT
 windower.register_event('logout', function()
     ui:hide()
+    xivcrossbar.initialized = false
+    initialize_retries = 0
     skillchains.logout()
 
     if theme_options.on_logout_unload_addon then
@@ -924,11 +967,13 @@ windower.register_event('addon command', function(command, ...)
         custom_action_field_command(args)
     elseif command == 'n' or command == 'new' then
         new_environment_command(args)
-    elseif #args > 0 and command == 'sw' or command == 'switch' then
-		local to = table.concat(args, ' ')
+    elseif #args > 0 and (command == 'sw' or command == 'switch') then
+        local to = kebab_casify(table.concat(args, ' '))
         if is_valid_environment(to) then
-			set_active_environment(args[1]:lower())
-		end
+            set_active_environment(to)
+        else
+            print('XIVCROSSBAR: "' .. table.concat(args, ' ') .. '" is not a valid crossbar set.')
+        end
     elseif command == 'remap' then
         remap()
     elseif command == 'regenerate' then
@@ -1376,16 +1421,32 @@ windower.register_event('lose buff', function(buff_id)
     end
 end)
 
+local no_pet_environment = nil
+
 -- ON JOB CHANGE
 windower.register_event('job change',function(main_job, main_job_level, sub_job, sub_job_level)
     -- skillchains has its own internal state and is fine pre-init, so it
     -- runs unconditionally. Everything below it depends on initialize().
     skillchains.job_change(main_job, main_job_level)
     if (not xivcrossbar.ready) then return end
-    player:update_jobs(resources.jobs[main_job].ens, resources.jobs[sub_job].ens)
+    local main_res = resources.jobs[main_job]
+    if (main_res == nil) then return end
+    local sub_res = sub_job and resources.jobs[sub_job]
+    local sub_ens = (sub_res ~= nil and sub_job ~= 0) and sub_res.ens or 'NOSUB'
+    player:update_jobs(main_res.ens, sub_ens)
+
+    -- Clear any pet / temporary set switches that belonged to the old job.
+    no_pet_environment = nil
+    player.temp_switch_previous_env = nil
+    player.pending_env_switch = nil
+    consumables.is_ninja_main = (main_res.ens == 'NIN')
+
+    -- Load the NEW job's crossbars first, then pick a default set from them.
+    -- (Previously the default was chosen from the old job's crossbars, which
+    -- could leave the addon pointing at a set the new job doesn't have.)
+    player:load_hotbar()
     local default_active_environment = env_chooser:get_default_active_environment(player.hotbar)
-    player:set_active_environment(default_active_environment)
-    reload_hotbar()
+    set_active_environment(default_active_environment)
 end)
 
 local CATEGORY_MELEE = 1
@@ -1399,13 +1460,11 @@ local DARK_ARTS = 212
 local ADDENDUM_WHITE = 234
 local ADDENDUM_BLACK = 235
 
-local no_pet_environment = nil
-
 windower.register_event('action', function(act)
     if (not xivcrossbar.ready) then return end
     -- Don't swap crossbars when someone *else* summons or uses Light/Dark Arts
     local windower_player = windower.ffxi.get_player()
-    if (act.actor_id ~= windower_player.id) then
+    if (windower_player == nil or act.actor_id ~= windower_player.id) then
         return
     end
 

@@ -6,6 +6,17 @@ _addon.version = '0.4.0'
 _addon.language = 'english'
 _addon.commands = {'xivcrossbar', 'xb', 'xcb'}
 
+-- Clickable slots: registered before any lib is required.
+-- The images/texts libs register their own mouse handlers that return
+-- false for every event, and Windower stops calling an addon's later
+-- handlers once one returns a value, so a handler registered after them
+-- never sees a click. The real handler is defined further down.
+windower.register_event('mouse', function(...)
+    if xb_click_mouse_handler then
+        return xb_click_mouse_handler(...)
+    end
+end)
+
 -- Libs
 res = require 'resources'
 config = require('config')
@@ -334,6 +345,134 @@ function trigger_action(slot)
     end
 
     ui:trigger_feedback(player.hotbar_settings.active_hotbar, slot)
+end
+
+-----------------------------
+-- Clickable slots
+-- Left-click an icon to fire that slot, as if its button were pressed.
+-- The click is swallowed so the game doesn't also act on it.
+-- Toggle with //xb click (on by default).
+-----------------------------
+local click_slots_enabled = true
+local click_pressed = nil -- {h, i} of the slot under the mouse at press
+
+local click_debug = false -- //xb click debug
+
+-- Bars that are drawn right now: the held trigger bar, else bars 1 and 2
+-- (same rule ui:load_player_hotbar uses).
+local function visible_bars()
+    local ab = gamepad_state.active_bar or 0
+    if (ab >= 3) then return {ab} end
+    return {1, 2}
+end
+
+-- Hit-test by slot geometry. The image objects can't be used for this:
+-- ui.lua creates them all from one shared settings table, so their
+-- pos()/visible() report whatever was set last on ANY icon.
+local function slot_at_raw(x, y)
+    if (ui.hotbars == nil) then return nil end
+    for _, h in ipairs(visible_bars()) do
+        for i = 1, 8 do
+            local sx = ui:get_slot_x(h, i)
+            local sy = ui:get_slot_y(h, i)
+            if (x >= sx and x <= sx + 40 and y >= sy and y <= sy + 40) then
+                return h, i
+            end
+        end
+    end
+    return nil
+end
+
+-- Mouse coordinates come in UI space (checked at 5120x1440 with UI scale 1.5),
+-- same as the slot positions. Try that first, then the real-pixel conversion.
+local function slot_at(x, y)
+    local ws = windower.get_windower_settings()
+    local h, i = slot_at_raw(x, y)
+    local sx, sy = x, y
+    if (h == nil and ws.x_res and ws.ui_x_res and ws.x_res > 0 and ws.y_res > 0) then
+        sx = x * ws.ui_x_res / ws.x_res
+        sy = y * ws.ui_y_res / ws.y_res
+        h, i = slot_at_raw(sx, sy)
+    end
+    if (click_debug) then
+        local minx, miny, maxx, maxy = 99999, 99999, -1, -1
+        local best, bestd, bx, by = nil, nil, 0, 0
+        for _, hh in ipairs(visible_bars()) do
+            for ii = 1, 8 do
+                local px, py = ui:get_slot_x(hh, ii), ui:get_slot_y(hh, ii)
+                if px < minx then minx = px end
+                if py < miny then miny = py end
+                if px + 40 > maxx then maxx = px + 40 end
+                if py + 40 > maxy then maxy = py + 40 end
+                local d = (px + 20 - x) ^ 2 + (py + 20 - y) ^ 2
+                if (bestd == nil or d < bestd) then bestd, best, bx, by = d, hh .. '/' .. ii, px, py end
+            end
+        end
+        local name = ''
+        if (best) then
+            local hh, ii = best:match('(%d+)/(%d+)')
+            local bar = ui.hotbars[tonumber(hh)]
+            if (bar and bar.slot_text and bar.slot_text[tonumber(ii)]) then name = bar.slot_text[tonumber(ii)]:text() or '' end
+        end
+        windower.add_to_chat(207, string.format('[XIVCrossbar] click %d,%d | res %sx%s ui %sx%s | slots span %d,%d to %d,%d | nearest %s "%s" at %d,%d | hit %s/%s | active_bar %s',
+            x, y, tostring(ws.x_res), tostring(ws.y_res), tostring(ws.ui_x_res), tostring(ws.ui_y_res),
+            minx, miny, maxx, maxy, tostring(best), name, bx, by, tostring(h), tostring(i), tostring(gamepad_state.active_bar)))
+    end
+    return h, i
+end
+
+local function fire_slot(h, i)
+    local previous = player.hotbar_settings.active_hotbar
+    player.hotbar_settings.active_hotbar = h
+    local ok, err = pcall(trigger_action, i)
+    player.hotbar_settings.active_hotbar = previous
+    if (not ok) then
+        windower.add_to_chat(123, '[XIVCrossbar] Click failed: ' .. tostring(err))
+    end
+end
+
+xb_click_mouse_handler = function(type, x, y, delta, blocked)
+    if (click_debug and type ~= 0) then
+        windower.add_to_chat(207, string.format('[XIVCrossbar] mouse type %s at %s,%s | blocked %s ready %s hidden %s binder_hidden %s',
+            tostring(type), tostring(x), tostring(y), tostring(blocked), tostring(xivcrossbar.ready), tostring(xivcrossbar.hide_hotbars),
+            tostring(action_binder and action_binder.is_hidden)))
+    end
+    if (blocked or not click_slots_enabled or not xivcrossbar.ready or xivcrossbar.hide_hotbars) then
+        return
+    end
+    -- Let the action binder / menus own the mouse while they're open.
+    if (action_binder ~= nil and not action_binder.is_hidden) then
+        return
+    end
+
+    if (type == 1) then -- left button down
+        local h, i = slot_at(x, y)
+        if (h ~= nil) then
+            click_pressed = {h, i}
+            return true
+        end
+        click_pressed = nil
+    elseif (type == 2) then -- left button up
+        if (click_pressed ~= nil) then
+            local h, i = slot_at(x, y)
+            local pressed = click_pressed
+            click_pressed = nil
+            if (h == pressed[1] and i == pressed[2]) then
+                fire_slot(h, i)
+            end
+            return true
+        end
+    end
+end
+
+function toggle_click_debug_command()
+    click_debug = not click_debug
+    windower.add_to_chat(207, '[XIVCrossbar] Click debug ' .. (click_debug and 'ON' or 'OFF'))
+end
+
+function toggle_click_slots_command()
+    click_slots_enabled = not click_slots_enabled
+    windower.add_to_chat(207, '[XIVCrossbar] Clickable slots ' .. (click_slots_enabled and 'ON' or 'OFF'))
 end
 
 -- set battle environment
@@ -933,6 +1072,12 @@ windower.register_event('addon command', function(command, ...)
         remap()
     elseif command == 'regenerate' then
         regenerate_resources()
+    elseif command == 'click' then
+        if (args[1] == 'debug') then
+            toggle_click_debug_command()
+        else
+            toggle_click_slots_command()
+        end
     elseif command == '?' or command == 'help' then
         display_help_menu()
     end

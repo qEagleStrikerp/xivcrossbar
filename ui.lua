@@ -1410,6 +1410,15 @@ end
 
 -- check action recasts
 function ui:check_recasts(player_hotbar, player_vitals, environment, spells, gamepad_state, skillchains, consumables, dim_default_slots, in_battle)
+    -- Weapon skills usable with the equipped weapons. get_abilities().weapon_skills
+    -- only lists WS for the current main + ranged weapon. If the list is empty
+    -- (e.g. while zoning), treat every WS as usable.
+    local usable_ws = nil
+    local abilities_now = windower.ffxi.get_abilities()
+    if (abilities_now and abilities_now.weapon_skills and #abilities_now.weapon_skills > 0) then
+        usable_ws = {}
+        for _, ws_id in ipairs(abilities_now.weapon_skills) do usable_ws[ws_id] = true end
+    end
     animation_frame_count = animation_frame_count + self.frame_skip + 1
     if (animation_frame_count > 40) then
         animation_frame_count = 1
@@ -1608,7 +1617,10 @@ function ui:check_recasts(player_hotbar, player_vitals, environment, spells, gam
                     elseif (lookup_type == 'ja' or lookup_type == 'ws' or lookup_type == 'pet') then
                         crossbar_action = crossbar_abilities[kebab_casify(lookup_name)]
                         if (crossbar_action ~= nil) then
-                            if (lookup_type == 'ws') then
+                            if (lookup_type == 'ws' and usable_ws ~= nil and not usable_ws[crossbar_action.id]) then
+                                -- wrong weapon: show the red X, and no skillchain highlight
+                                has_spell = false
+                            elseif (lookup_type == 'ws') then
                                 skillchain_prop, property_type = skillchains.get_skillchain_result(crossbar_action.id, 'weapon_skills')
                             elseif (lookup_type == 'ja' or lookup_type == 'pet') then
                                 -- Check if Swipe / Lunge are able to Magic Burst

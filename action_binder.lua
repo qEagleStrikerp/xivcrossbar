@@ -2569,6 +2569,7 @@ local function list_iconpack_dir(rel_path)
 end
 
 function action_binder:display_icon_selector(rel_path)
+    rel_path = rel_path or ''
     local title_text
     if (self.action_type == action_types.GLOBAL_ICON_SET) then
         title_text = 'Pick Icon for "' .. (self.global_icon_source_name or '?') .. '"'
@@ -3392,7 +3393,8 @@ function action_binder:send_enter()
 
         -- Proceed to icon selection
         self.state = states.SELECT_ICON
-        self:display_icon_selector()
+        self.icon_picker_path = ''
+        self:display_icon_selector('')
     end
 end
 
@@ -3844,6 +3846,10 @@ function get_items(category)
 end
 
 function append_items(items_list, already_included_ids, category, inventory)
+    -- These were only defined as locals in get_items(), so they were nil here and
+    -- items with no extracted icon crashed the Use/Trade Item menus.
+    local usable_icon_path = 'images/' .. get_icon_pathbase() .. '/usable-item.png'
+    local tradable_icon_path = 'images/' .. get_icon_pathbase() .. '/item.png'
     local ignore_indices = {max = true, count = true, enabled = true}
 
     for i, inv_item in pairs(inventory) do

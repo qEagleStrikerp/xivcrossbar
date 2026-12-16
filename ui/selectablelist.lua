@@ -55,12 +55,13 @@ function selectable_list:reset_state()
     windower.prim.set_visibility('prev_page_button', false)
     windower.prim.set_visibility('next_page_button', false)
     for index, field in ipairs(self.fields) do
-        field:hide()
+        field:destroy()
     end
     for index, image in ipairs(self.images) do
-        image:hide()
+        image:destroy()
     end
     self.fields = L{}
+    self.images = L{}
     self.field_coords = {}
     self.selected_row = 1
     self.selected_col = 1
@@ -282,7 +283,7 @@ function selectable_list:display_options(options)
 
                 -- populate the "collision" map for dpad navigation
                 local field_col = self.field_coords[col] or {}
-                if data and data.target_type['None'] then
+                if data and data.target_type and data.target_type['None'] then
 					if value.icon:contains('home-point') or value.icon:contains('survival-guide') then
 						local splat = value.icon:split('/')
 						local last = #splat

@@ -162,7 +162,8 @@ local function register_active_buffs()
 
     last_active_rune = nil
 
-    local buffs = windower.ffxi.get_player().buffs
+    local windower_player = windower.ffxi.get_player()
+    local buffs = (windower_player and windower_player.buffs) or {}
 
 	for _key, buff in pairs(buffs) do
 		update_buff_cache(buff, true)
@@ -1024,7 +1025,10 @@ function ui:check_vitals(player_hotbar, player_vitals, environment)
             local slot = i
             if slot == 10 then slot = 0 end
 
-            local action = player_hotbar[environment]['hotbar_' .. h]['slot_' .. slot]
+            local action = nil
+            if (player_hotbar[environment] and player_hotbar[environment]['hotbar_' .. h]) then
+                action = player_hotbar[environment]['hotbar_' .. h]['slot_' .. slot]
+            end
 
             -- use the default action if this slot is otherwise empty
             if (action == nil or action.action == nil) then
@@ -1493,6 +1497,12 @@ function ui:check_recasts(player_hotbar, player_vitals, environment, spells, gam
                 local effective_type = action and (action.linked_type or action.type) or nil
                 if action == nil or (effective_type ~= 'ma' and effective_type ~= 'ja' and effective_type ~= 'ws' and effective_type ~= 'pet' and effective_type ~= 'enchanteditem') then
                     self:clear_recast(h, i)
+                    -- If the previous set had a skillchain-highlighted WS in this slot, reset its
+                    -- frame and icon here; only the ws/ja/ma branch below resets them otherwise,
+                    -- so the "marching ants" stayed frozen after switching sets.
+                    self.hotbars[h].slot_frame[i]:path(self.frame_image_path)
+                    self.hotbars[h].slot_frame[i]:alpha(255)
+                    if (action ~= nil) then self.hotbars[h].slot_icon[i]:show() end
                     if (action ~= nil and action.type == 'item') then
                         local item_count = consumables:get_item_count_by_name(action.action)
                         if (item_count ~= nil) then
@@ -1879,6 +1889,7 @@ function ui:check_recasts(player_hotbar, player_vitals, environment, spells, gam
                         end
                     elseif (not in_warmup) then
                         self.hotbars[h].slot_frame[i]:path(self.frame_image_path)
+                        self.hotbars[h].slot_frame[i]:alpha(255)
                         self.hotbars[h].slot_icon[i]:show()
                         self.hotbars[h].slot_warmup[i]:hide()
                         if (action.type == 'ws' or action.linked_type == 'ws' or action.type == "ma" or action.linked_type == "ma") then

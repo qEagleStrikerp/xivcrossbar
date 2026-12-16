@@ -30,6 +30,7 @@ Important TODOs for this Readme:
   - [Automatic SMN Crossbar Switching (by Icydeath)](#automatic-smn-crossbar-switching-by-icydeath)
   - [Superwarp Support (by Icydeath)](#superwarp-support-by-icydeath)
   - [Gearswap Macros (by FionaBrightgrass)](#gearswap-macros-by-fionabrightgrass)
+  - [Clickable Slots](#clickable-slots)
 - [Contributing new / better Icons](#contributing-new--better-icons)
 - [Settings Reference](#settings-reference)
 - [Chat Command Reference](#chat-command-reference)
@@ -274,6 +275,9 @@ To add a cycle macro for Gearswap, follow this structure:
 ["cycle8"] = { id = 1557, en = "defenseMode", res_key = "macros", type = "gsc", category = "ready", element = "Light", default_icon = "/images/icons/weapons/katana.png", custom_icon = "weaponskills/katana/zesho-meppo.png", mp_cost = 0, tp_cost = 0},
 ```
 
+### Clickable Slots
+Left-click an icon on the crossbar to use that slot, the same as pressing its button. Works on the bars that are currently drawn (bars 1 and 2, or the held trigger bar). The click is swallowed so the game doesn't also act on it. It's off while the action binder is open or the bars are hidden. On by default; toggle with `//xb click`.
+
 ---
 
 ## Contributing new / better Icons
@@ -334,6 +338,8 @@ The bulk of these can be done by editing the XMLs files manually as well, if you
 | `reload` | Reload the active hotbar |
 | `remap` | Rerun gamepad setup |
 | `regenerate` | Rebuild cached resource files |
+| `click` | Toggle clickable slots on/off |
+| `click debug` | Print mouse/slot hit-test info to chat |
 | `help` | Show full help menu (alias: `?`) |
 
 ### Identifiers

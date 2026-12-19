@@ -793,6 +793,15 @@ function ui:should_show_element(element)
     return element ~= nil and element ~= 'None' and element ~= '0' and self.theme.hide_action_element == false
 end
 
+-- A missing icon file draws as a solid white box, so fall back to the pack's
+-- transparent blank (the slot looks like a custom button with no icon).
+function existing_icon_path(full_path)
+    if full_path ~= nil and windower.file_exists(full_path) then
+        return full_path
+    end
+    return windower.addon_path .. '/images/' .. get_icon_pathbase() .. '/ui/blank.png'
+end
+
 -- load action into a hotbar slot
 function ui:load_action(player_hotbar, environment, hotbar, slot, action, player_vitals, show_when_ready)
     local is_disabled = false
@@ -949,7 +958,7 @@ function ui:load_action(player_hotbar, environment, hotbar, slot, action, player
     end
 
     if (icon_path ~= nil) then
-        self.hotbars[hotbar].slot_icon[slot]:path(windower.addon_path .. icon_path)
+        self.hotbars[hotbar].slot_icon[slot]:path(existing_icon_path(windower.addon_path .. icon_path))
     else
         self.hotbars[hotbar].slot_icon[slot]:hide()
     end
@@ -963,7 +972,7 @@ function ui:load_action(player_hotbar, environment, hotbar, slot, action, player
     if (not icon_overridden and action.icon ~= nil) then
         self.hotbars[hotbar].slot_background[slot]:alpha(200)
         self.hotbars[hotbar].slot_icon[slot]:pos(self:get_slot_x(hotbar, slot), self:get_slot_y(hotbar, slot))
-        self.hotbars[hotbar].slot_icon[slot]:path(windower.addon_path .. '/images/' .. get_icon_pathbase() .. '/' .. action.icon .. '.png')
+        self.hotbars[hotbar].slot_icon[slot]:path(existing_icon_path(windower.addon_path .. '/images/' .. get_icon_pathbase() .. '/' .. action.icon .. '.png'))
         if (show_when_ready) then
             self.hotbars[hotbar].slot_icon[slot]:show()
         end
